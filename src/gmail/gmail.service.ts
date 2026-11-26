@@ -4,9 +4,12 @@ import { TokenCipherService } from '../common/crypto/token-cipher.service.js';
 import { AppConfigService } from '../config/app-config.service.js';
 import { newId } from '../database/ids.js';
 import {
+  GMAIL_READ_SCOPE,
   GmailAccessRevokedError,
   GmailAccountUnknownError,
   GmailNotConnectedError,
+  GmailScopeMissingError,
+  grantsGmailRead,
   type OAuthIntent,
   signOAuthState,
   verifyOAuthState,
@@ -16,7 +19,7 @@ import { GmailConnectionsRepository } from './gmail-connections.repository.js';
 
 type OAuth2Client = InstanceType<typeof google.auth.OAuth2>;
 
-const GMAIL_SCOPES = ['https://www.googleapis.com/auth/gmail.readonly', 'openid', 'email'];
+const GMAIL_SCOPES = [GMAIL_READ_SCOPE, 'openid', 'email'];
 const FETCH_CONCURRENCY = 5;
 const MAX_RETRIES = 5;
 
@@ -67,6 +70,8 @@ export class GmailService {
     const { userId, intent } = verifyOAuthState(state, this.config.get('OAUTH_STATE_SECRET'), new Date());
     const client = this.createClient();
     const { tokens } = await client.getToken(code);
+    // The Gmail box was unticked on the consent screen: storing this grant would only fail later with 403.
+    if (!grantsGmailRead(tokens.scope)) throw new GmailScopeMissingError();
     const googleEmail = await this.resolveEmail(client, tokens.id_token ?? null);
     if (!googleEmail) throw new GmailAccountUnknownError();
 
@@ -150,7 +155,9 @@ export class GmailService {
       }
       return messages;
     } catch (error) {
-      if (/invalid_grant/i.test((error as Error).message)) throw new GmailAccessRevokedError(connection.googleEmail);
+      const message = (error as Error).message;
+      if (/invalid_grant/i.test(message)) throw new GmailAccessRevokedError(connection.googleEmail);
+      if (/insufficient authentication scopes/i.test(message)) throw new GmailScopeMissingError(connection.googleEmail);
       throw error;
     }
   }

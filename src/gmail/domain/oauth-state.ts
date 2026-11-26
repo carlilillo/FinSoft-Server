@@ -29,6 +29,26 @@ export class GmailAccessRevokedError extends DomainError {
   }
 }
 
+export class GmailScopeMissingError extends DomainError {
+  readonly code = 'GMAIL_SCOPE_MISSING';
+  constructor(googleEmail?: string) {
+    super(
+      `FinSift wasn't given permission to read ${googleEmail ? `the email of ${googleEmail}` : 'your email'}. ` +
+        'Connect Gmail again and tick "View your email messages and settings" on the Google screen.',
+    );
+  }
+}
+
+export const GMAIL_READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+
+/**
+ * Google's consent screen lets people untick individual permissions, so a successful sign-in does not
+ * mean Gmail can be read: the granted scopes must be checked.
+ */
+export function grantsGmailRead(grantedScopes: string | null | undefined): boolean {
+  return (grantedScopes ?? '').split(/\s+/).includes(GMAIL_READ_SCOPE);
+}
+
 /** What the user was doing when they went to Google: starting an analysis, or only linking an account. */
 export const OAUTH_INTENTS = ['analyze', 'connect'] as const;
 export type OAuthIntent = (typeof OAUTH_INTENTS)[number];

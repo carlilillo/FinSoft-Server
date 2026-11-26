@@ -188,7 +188,7 @@ export class AnalysisProcessor implements OnApplicationBootstrap {
   }
 }
 
-const GMAIL_ACCESS_CODES = new Set(['GMAIL_ACCESS_REVOKED', 'GMAIL_NOT_CONNECTED']);
+const GMAIL_ACCESS_CODES = new Set(['GMAIL_ACCESS_REVOKED', 'GMAIL_NOT_CONNECTED', 'GMAIL_SCOPE_MISSING']);
 
 function userFacingError(error: unknown): string {
   // These already say which account to reconnect, in words meant for the user.
